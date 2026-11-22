@@ -1,5 +1,12 @@
-streamlit
-pandas
-numpy
-google-genai
-tenacity
+page = st.sidebar.radio(
+    "Navigate",
+    [
+        "🏡 Home & Vision",
+        "🛠️ Inventions & Architectures",
+        "⚡ Direct-DC & Microgrid Estimator",
+        "💻 Web & App Development Studio",
+        "♿ NDIS & Independent Living",
+        "🤝 Register Interest / Partner",
+        "✍️ Authority to Act",
+    ],
+)
