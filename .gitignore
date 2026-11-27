@@ -1,5 +1,5 @@
 __pycache__/
 *.py[cod]
-.nrl_supercoach_state.json
-.nrl_supercoach_state.json.tmp
 .pytest_cache/
+.env
+.streamlit/secrets.toml
