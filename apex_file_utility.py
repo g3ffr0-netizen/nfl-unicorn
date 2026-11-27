@@ -100,7 +100,7 @@ def main() -> None:
             _save()
 
         st.divider()
-        if st.button("🧹 Full Reset (Clear Slate & Restore Sample Squad)", use_container_width=True):
+        if st.button("🧹 Full Reset (Clear Slate & Restore Sample Squad)", width="stretch"):
             st.session_state.nrl_state = eng.default_workspace_state(include_sample_squad=True)
             _save()
             st.rerun()
@@ -177,14 +177,14 @@ def main() -> None:
         if bets:
             df_bets = pd.DataFrame(bets)
             df_bets["pnl"] = [eng.settle_bet_pnl(r["stake"], r["odds"], r["status"]) for r in bets]
-            st.dataframe(df_bets, use_container_width=True)
+            st.dataframe(df_bets, width="stretch")
 
             # Quick Status Settlement
             q1, q2, q3 = st.columns([2.5, 1.2, 1.3])
             bet_labels = [f"#{i + 1} R{b['round']} | {b['matchup']} — {b['selection']} @ {b['odds']} (${b['stake']:.2f}) [{b['status']}]" for i, b in enumerate(bets)]
             sel_i = q1.selectbox("Select Bet to Update", range(len(bets)), format_func=lambda i: bet_labels[i])
             new_st = q2.selectbox("New Status", eng.BET_STATUSES, index=eng.BET_STATUSES.index(bets[sel_i]["status"]) if bets[sel_i]["status"] in eng.BET_STATUSES else 0)
-            if q3.button("Update Status", use_container_width=True):
+            if q3.button("Update Status", width="stretch"):
                 state["bets"][sel_i]["status"] = new_st
                 _save()
                 st.rerun()
@@ -195,9 +195,9 @@ def main() -> None:
                 data=df_bets.to_csv(index=False).encode("utf-8"),
                 file_name=f"nrl_bet_slate_r{current_round}.csv",
                 mime="text/csv",
-                use_container_width=True,
+                width="stretch",
             )
-            if b_clr.button("🗑️ Clear Bet Slate", use_container_width=True):
+            if b_clr.button("🗑️ Clear Bet Slate", width="stretch"):
                 state["bets"] = []
                 _save()
                 st.rerun()
@@ -225,7 +225,7 @@ def main() -> None:
         edited_df = st.data_editor(
             df_sq,
             num_rows="dynamic",
-            use_container_width=True,
+            width="stretch",
             column_config={
                 "position": st.column_config.SelectboxColumn("Pos", options=list(eng.SC_POSITIONS), required=True),
                 "player": st.column_config.TextColumn("Player", required=True),
@@ -240,17 +240,17 @@ def main() -> None:
         )
 
         act1, act2, act3, act4 = st.columns(4)
-        if act1.button("💾 Save Squad Changes", type="primary", use_container_width=True):
+        if act1.button("💾 Save Squad Changes", type="primary", width="stretch"):
             cleaned = [r for r in edited_df.fillna("").to_dict(orient="records") if str(r.get("player", "")).strip()]
             state["squad"] = cleaned
             _save()
             st.success(f"Saved {len(cleaned)} players.")
             st.rerun()
-        if act2.button("📋 Load Sample Squad", use_container_width=True):
+        if act2.button("📋 Load Sample Squad", width="stretch"):
             state["squad"] = copy.deepcopy(eng.SAMPLE_SC_SQUAD)
             _save()
             st.rerun()
-        if act3.button("🗑️ Clear Squad", use_container_width=True):
+        if act3.button("🗑️ Clear Squad", width="stretch"):
             state["squad"] = []
             _save()
             st.rerun()
@@ -259,7 +259,7 @@ def main() -> None:
             data=edited_df.to_csv(index=False).encode("utf-8"),
             file_name=f"supercoach_nrl_squad_r{current_round}.csv",
             mime="text/csv",
-            use_container_width=True,
+            width="stretch",
         )
 
         # Quick Trade & Captain Planner
