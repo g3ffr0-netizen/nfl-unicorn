@@ -1,15 +1,21 @@
-"""Pure-Python NRL Betting (0.10x Kelly) and SuperCoach NRL Squad/Round Planner engine.
+"""Pure-Python NRL Betting (0.10x Kelly) and SuperCoach NRL Weekly Engine.
 
 UI-agnostic and resilient to missing, empty, NaN/Inf, or division-by-zero inputs.
+Supports a single unified Weekly CSV input that drives both +EV match predictions
+and an auto-optimized SuperCoach NRL squad with automatic C/VC selection.
 """
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 import math
 import os
+import tempfile
+import uuid
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 MARKET_TYPES = (
     "H2H",
@@ -24,6 +30,16 @@ MARKET_TYPES = (
 BET_STATUSES = ("Pending", "Won", "Lost", "Void")
 
 SC_POSITIONS = ("HOK", "FRF", "2RF", "HLF", "CTR", "FLB")
+
+# Standard starting-14 slot targets for auto-building a balanced SuperCoach squad
+SC_SLOT_LIMITS: Dict[str, int] = {
+    "HOK": 1,
+    "FRF": 2,
+    "2RF": 3,
+    "HLF": 2,
+    "CTR": 4,
+    "FLB": 2,
+}
 
 NRL_TEAMS = (
     "Broncos",
@@ -65,6 +81,33 @@ SAMPLE_SC_SQUAD: List[Dict[str, Any]] = [
     {"position": "FLB", "player": "Scott Drinkwater", "team": "Cowboys", "price": 720000, "breakeven": 58, "projected": 71, "bye_rounds": "13,16", "role": ""},
 ]
 
+SAMPLE_WEEKLY_CSV = """type,matchup,market,selection,odds,win_prob_pct,position,player,team,price,breakeven,projected,bye_rounds
+MATCH,Panthers vs Storm,H2H,Panthers,2.15,52.0,,,,,,,
+MATCH,Broncos vs Roosters,Line / Handicap,Broncos -3.5,1.95,55.0,,,,,,,
+MATCH,Sharks vs Knights,Anytime Try Scorer,Kalyn Ponga ATS,2.80,40.0,,,,,,,
+MATCH,Cowboys vs Dolphins,H2H,Dolphins,2.40,40.0,,,,,,,
+PLAYER,,,,,,HOK,Harry Grant,Storm,740000,62,74,"12,15"
+PLAYER,,,,,,HOK,Apisai Koroisau,Tigers,620000,55,63,"13,16"
+PLAYER,,,,,,FRF,Payne Haas,Broncos,780000,68,78,"12,18"
+PLAYER,,,,,,FRF,Addin Fonua-Blake,Sharks,690000,59,66,"13,16"
+PLAYER,,,,,,FRF,Terrell May,Tigers,610000,50,64,"13,16"
+PLAYER,,,,,,2RF,Isaah Yeo,Panthers,710000,60,70,"12,15"
+PLAYER,,,,,,2RF,Angus Crichton,Roosters,730000,65,72,"13,17"
+PLAYER,,,,,,2RF,Eliesa Katoa,Storm,660000,54,68,"12,15"
+PLAYER,,,,,,2RF,David Fifita,Titans,680000,61,65,"14,17"
+PLAYER,,,,,,HLF,Nathan Cleary,Panthers,860000,76,88,"12,15"
+PLAYER,,,,,,HLF,Nicho Hynes,Sharks,760000,70,75,"13,16"
+PLAYER,,,,,,HLF,Jahrome Hughes,Storm,790000,69,77,"12,15"
+PLAYER,,,,,,CTR,Stephen Crichton,Bulldogs,640000,52,63,"14,17"
+PLAYER,,,,,,CTR,Herbie Farnworth,Dolphins,650000,55,64,"13,18"
+PLAYER,,,,,,CTR,Valentine Holmes,Dragons,610000,49,58,"14,16"
+PLAYER,,,,,,CTR,Bradman Best,Knights,590000,46,57,"12,17"
+PLAYER,,,,,,CTR,Zac Lomax,Eels,670000,58,62,"13,17"
+PLAYER,,,,,,FLB,Kalyn Ponga,Knights,790000,64,80,"12,17"
+PLAYER,,,,,,FLB,Scott Drinkwater,Cowboys,720000,58,71,"13,16"
+PLAYER,,,,,,FLB,Reece Walsh,Broncos,750000,66,73,"12,18"
+"""
+
 
 def _safe_float(value: Any, default: float = 0.0) -> float:
     if value is None or isinstance(value, bool):
@@ -78,6 +121,14 @@ def _safe_float(value: Any, default: float = 0.0) -> float:
 
 def _safe_int(value: Any, default: int = 0) -> int:
     return int(round(_safe_float(value, float(default))))
+
+
+def _floor_cents(val: float) -> float:
+    return math.floor(max(0.0, val) * 100.0 + 1e-9) / 100.0
+
+
+def new_bet_id() -> str:
+    return f"B-{uuid.uuid4().hex[:8]}"
 
 
 def parse_bye_rounds(raw: Any) -> set[int]:
@@ -102,7 +153,65 @@ def parse_bye_rounds(raw: Any) -> set[int]:
 
 
 # ---------------------------------------------------------------------------
-# 1. NRL Betting Calculator & Ledger
+# 1. Unified Weekly Input Parser
+# ---------------------------------------------------------------------------
+
+def parse_weekly_csv(raw_csv: str) -> Dict[str, List[Dict[str, Any]]]:
+    """Parse one simple Weekly CSV containing MATCH and/or PLAYER rows."""
+    matches: List[Dict[str, Any]] = []
+    players: List[Dict[str, Any]] = []
+    text = (raw_csv or "").strip()
+    if not text:
+        return {"matches": matches, "players": players}
+
+    reader = csv.DictReader(io.StringIO(text))
+    for row in reader:
+        if not row:
+            continue
+        norm = {(k or "").strip().lower(): (v or "").strip() for k, v in row.items()}
+        rtype = norm.get("type", "").upper()
+        if not rtype:
+            if norm.get("player"):
+                rtype = "PLAYER"
+            elif norm.get("matchup") or norm.get("selection"):
+                rtype = "MATCH"
+
+        if rtype == "MATCH":
+            matchup = norm.get("matchup", "")
+            selection = norm.get("selection", "")
+            if not matchup or not selection:
+                continue
+            matches.append(
+                {
+                    "matchup": matchup,
+                    "market": norm.get("market") or "H2H",
+                    "selection": selection,
+                    "odds": _safe_float(norm.get("odds"), 0.0),
+                    "win_prob_pct": _safe_float(norm.get("win_prob_pct"), 0.0),
+                }
+            )
+        elif rtype == "PLAYER":
+            name = norm.get("player", "")
+            pos = norm.get("position", "").upper()
+            if not name or pos not in SC_POSITIONS:
+                continue
+            players.append(
+                {
+                    "position": pos,
+                    "player": name,
+                    "team": norm.get("team", ""),
+                    "price": max(0, _safe_int(norm.get("price"), 0)),
+                    "breakeven": _safe_int(norm.get("breakeven"), 0),
+                    "projected": max(0.0, _safe_float(norm.get("projected"), 0.0)),
+                    "bye_rounds": norm.get("bye_rounds", ""),
+                    "role": "",
+                }
+            )
+    return {"matches": matches, "players": players}
+
+
+# ---------------------------------------------------------------------------
+# 2. NRL Betting Calculator & Weekly Predictions
 # ---------------------------------------------------------------------------
 
 def calculate_bet_metrics(
@@ -118,8 +227,7 @@ def calculate_bet_metrics(
 ) -> Dict[str, Any]:
     """Compute implied probability, fair odds, Edge%, EV%, and capped fractional Kelly stake.
 
-    Defaults to conservative 0.10x Kelly with a max-bet cap (% of bankroll and optional $ cap)
-    and $0.00 recommended stake whenever EV% <= min_edge_pct or inputs are invalid.
+    Returns $0.00 recommended and final stake on invalid inputs or when EV% <= min_edge_pct.
     """
     odds = _safe_float(decimal_odds, float("nan"))
     prob_pct = _safe_float(win_prob_pct, float("nan"))
@@ -128,7 +236,7 @@ def calculate_bet_metrics(
     cap_pct = max(0.0, _safe_float(max_bet_pct, 2.0))
     min_ev = _safe_float(min_edge_pct, 0.0)
     cap_dollar = _safe_float(max_bet_dollar, float("nan")) if max_bet_dollar is not None else float("nan")
-    override = _safe_float(stake_override, 0.0) if stake_override is not None else 0.0
+    override = max(0.0, _safe_float(stake_override, 0.0)) if stake_override is not None else 0.0
 
     invalid_res = {
         "valid": False,
@@ -139,7 +247,7 @@ def calculate_bet_metrics(
         "full_kelly_pct": 0.0,
         "rec_stake_pct": 0.0,
         "rec_stake": 0.0,
-        "final_stake": round(max(0.0, override), 2),
+        "final_stake": 0.0,
         "capped": False,
         "is_plus_ev": False,
     }
@@ -150,38 +258,40 @@ def calculate_bet_metrics(
     implied_p = 1.0 / odds
     implied_prob_pct = implied_p * 100.0
     fair_odds = 1.0 / p
-    edge_pct = (p - implied_p) * 100.0
-    ev = (p * odds) - 1.0
-    ev_pct = ev * 100.0
+    edge_pct = round((p - implied_p) * 100.0, 2)
+    ev_pct = round(((p * odds) - 1.0) * 100.0, 2)
 
     b = odds - 1.0
     full_kelly = max(0.0, ((b * p) - (1.0 - p)) / b) if b > 1e-9 else 0.0
-    is_plus_ev = ev_pct > min_ev and edge_pct > 0.0
+    is_plus_ev = ev_pct > round(min_ev, 2) and edge_pct > 0.0
+
+    eff_max_dollar = bank * (cap_pct / 100.0)
+    if math.isfinite(cap_dollar) and cap_dollar > 0.0:
+        eff_max_dollar = min(eff_max_dollar, cap_dollar)
 
     rec_stake = 0.0
     rec_stake_pct = 0.0
     capped = False
     if is_plus_ev and bank > 0.0 and k_frac > 0.0:
-        raw_frac = full_kelly * k_frac
-        pct_cap_frac = cap_pct / 100.0
-        eff_max_dollar = bank * pct_cap_frac
-        if math.isfinite(cap_dollar) and cap_dollar > 0.0:
-            eff_max_dollar = min(eff_max_dollar, cap_dollar)
-        raw_dollar = bank * raw_frac
+        raw_dollar = bank * (full_kelly * k_frac)
         if raw_dollar > eff_max_dollar:
-            rec_stake = round(eff_max_dollar, 2)
+            rec_stake = _floor_cents(eff_max_dollar)
             capped = True
         else:
-            rec_stake = round(raw_dollar, 2)
+            rec_stake = _floor_cents(raw_dollar)
         rec_stake_pct = (rec_stake / bank) * 100.0 if bank > 0.0 else 0.0
 
-    final_stake = round(override, 2) if override > 0.0 else rec_stake
+    if override > 0.0:
+        final_stake = _floor_cents(min(override, eff_max_dollar) if eff_max_dollar > 0.0 else override)
+    else:
+        final_stake = rec_stake
+
     return {
         "valid": True,
         "implied_prob_pct": round(implied_prob_pct, 2),
         "fair_odds": round(fair_odds, 2),
-        "edge_pct": round(edge_pct, 2),
-        "ev_pct": round(ev_pct, 2),
+        "edge_pct": edge_pct,
+        "ev_pct": ev_pct,
         "full_kelly_pct": round(full_kelly * 100.0, 2),
         "rec_stake_pct": round(rec_stake_pct, 2),
         "rec_stake": rec_stake,
@@ -189,6 +299,45 @@ def calculate_bet_metrics(
         "capped": capped,
         "is_plus_ev": is_plus_ev,
     }
+
+
+def build_weekly_predictions(
+    matches: Sequence[Dict[str, Any]],
+    *,
+    bankroll: float = 1000.0,
+    kelly_fraction: float = 0.10,
+    max_bet_pct: float = 2.0,
+    max_bet_dollar: Optional[float] = None,
+    min_edge_pct: float = 2.0,
+) -> List[Dict[str, Any]]:
+    """Score a weekly list of matches and rank by EV% descending."""
+    scored: List[Dict[str, Any]] = []
+    for m in matches:
+        calc = calculate_bet_metrics(
+            m.get("odds"),
+            m.get("win_prob_pct"),
+            bankroll=bankroll,
+            kelly_fraction=kelly_fraction,
+            max_bet_pct=max_bet_pct,
+            max_bet_dollar=max_bet_dollar,
+            min_edge_pct=min_edge_pct,
+        )
+        scored.append(
+            {
+                "matchup": str(m.get("matchup") or "").strip(),
+                "market": str(m.get("market") or "H2H").strip(),
+                "selection": str(m.get("selection") or "").strip(),
+                "odds": _safe_float(m.get("odds"), 0.0),
+                "win_prob_pct": _safe_float(m.get("win_prob_pct"), 0.0),
+                "fair_odds": calc["fair_odds"],
+                "edge_pct": calc["edge_pct"],
+                "ev_pct": calc["ev_pct"],
+                "rec_stake": calc["rec_stake"],
+                "call": "+EV BET" if calc["is_plus_ev"] else "PASS",
+            }
+        )
+    scored.sort(key=lambda r: (r["call"] == "+EV BET", r["ev_pct"]), reverse=True)
+    return scored
 
 
 def settle_bet_pnl(stake: Any, decimal_odds: Any, status: str) -> float:
@@ -204,48 +353,47 @@ def settle_bet_pnl(stake: Any, decimal_odds: Any, status: str) -> float:
 
 
 def summarize_bets(bets: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
-    """Aggregate P&L, ROI, hit rate, and exposure across a slate of NRL bets."""
-    total_bets = len(bets)
-    pending = won = lost = void = 0
-    settled_staked = 0.0
-    pending_exposure = 0.0
+    """Summarize a round/slate of bets: realized P&L, ROI%, hit rate, pending exposure."""
     realized_pnl = 0.0
+    settled_stake = 0.0
+    pending_exposure = 0.0
+    won = lost = void = pending = 0
     ev_vals: List[float] = []
 
-    for bet in bets:
-        status = str(bet.get("status", "Pending")).strip().title()
-        stake = max(0.0, _safe_float(bet.get("stake"), 0.0))
-        odds = _safe_float(bet.get("odds"), 0.0)
-        ev_v = _safe_float(bet.get("ev_pct"), float("nan"))
+    for row in bets:
+        st_val = max(0.0, _safe_float(row.get("stake"), 0.0))
+        odds = _safe_float(row.get("odds"), 0.0)
+        status = str(row.get("status") or "Pending").strip().title()
+        ev_v = _safe_float(row.get("ev_pct"), float("nan"))
         if math.isfinite(ev_v):
             ev_vals.append(ev_v)
 
         if status == "Won":
             won += 1
-            settled_staked += stake
-            realized_pnl += settle_bet_pnl(stake, odds, status)
+            settled_stake += st_val
+            realized_pnl += settle_bet_pnl(st_val, odds, status)
         elif status == "Lost":
             lost += 1
-            settled_staked += stake
-            realized_pnl += settle_bet_pnl(stake, odds, status)
+            settled_stake += st_val
+            realized_pnl += settle_bet_pnl(st_val, odds, status)
         elif status == "Void":
             void += 1
         else:
             pending += 1
-            pending_exposure += stake
+            pending_exposure += st_val
 
     decided = won + lost
-    roi_pct = (realized_pnl / settled_staked * 100.0) if settled_staked > 0.0 else 0.0
-    hit_rate_pct = (won / decided * 100.0) if decided > 0 else 0.0
+    roi_pct = (realized_pnl / settled_stake) * 100.0 if settled_stake > 0.0 else 0.0
+    hit_rate_pct = (won / decided) * 100.0 if decided > 0 else 0.0
     avg_ev_pct = (sum(ev_vals) / len(ev_vals)) if ev_vals else 0.0
 
     return {
-        "total_bets": total_bets,
-        "pending_count": pending,
+        "total_bets": len(bets),
         "won_count": won,
         "lost_count": lost,
         "void_count": void,
-        "settled_staked": round(settled_staked, 2),
+        "pending_count": pending,
+        "settled_stake": round(settled_stake, 2),
         "pending_exposure": round(pending_exposure, 2),
         "realized_pnl": round(realized_pnl, 2),
         "roi_pct": round(roi_pct, 2),
@@ -255,8 +403,91 @@ def summarize_bets(bets: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# 2. SuperCoach NRL Squad & Round Planner
+# 3. SuperCoach NRL Optimizer & Round Planner
 # ---------------------------------------------------------------------------
+
+def optimize_supercoach_team(
+    players: Sequence[Dict[str, Any]],
+    *,
+    current_round: int = 1,
+    salary_cap: int = DEFAULT_SALARY_CAP,
+) -> List[Dict[str, Any]]:
+    """Auto-build the highest-projected legal SuperCoach squad under the salary cap.
+
+    Fills SC_SLOT_LIMITS (1 HOK, 2 FRF, 3 2RF, 2 HLF, 4 CTR, 2 FLB), preferring active
+    non-bye players, then automatically assigns Captain (C) and Vice-Captain (VC).
+    """
+    cur_rnd = max(1, _safe_int(current_round, 1))
+    cap = max(0, _safe_int(salary_cap, DEFAULT_SALARY_CAP))
+
+    by_pos: Dict[str, List[Dict[str, Any]]] = {p: [] for p in SC_POSITIONS}
+    seen_names: set[str] = set()
+    for row in players:
+        name = str(row.get("player") or "").strip()
+        pos = str(row.get("position") or "").strip().upper()
+        if not name or pos not in by_pos or name.lower() in seen_names:
+            continue
+        seen_names.add(name.lower())
+        item = {
+            "position": pos,
+            "player": name,
+            "team": str(row.get("team") or "").strip(),
+            "price": max(0, _safe_int(row.get("price"), 0)),
+            "breakeven": _safe_int(row.get("breakeven"), 0),
+            "projected": max(0.0, _safe_float(row.get("projected"), 0.0)),
+            "bye_rounds": str(row.get("bye_rounds") or "").strip(),
+            "role": "",
+        }
+        by_pos[pos].append(item)
+
+    # Sort each position: active (not on bye) first, then highest projected, then lowest price
+    for pos in SC_POSITIONS:
+        by_pos[pos].sort(
+            key=lambda r: (
+                0 if cur_rnd not in parse_bye_rounds(r["bye_rounds"]) else 1,
+                -r["projected"],
+                r["price"],
+            )
+        )
+
+    # Greedy fill starting with top projected per slot, then downgrade if over cap
+    chosen: Dict[str, List[Dict[str, Any]]] = {}
+    for pos, limit in SC_SLOT_LIMITS.items():
+        chosen[pos] = list(by_pos[pos][:limit])
+
+    def _total_cost() -> int:
+        return sum(p["price"] for plist in chosen.values() for p in plist)
+
+    # If over cap, swap the most expensive player for a cheaper unused player at the same position
+    while _total_cost() > cap:
+        best_swap: Optional[Tuple[float, str, int, Dict[str, Any]]] = None
+        for pos in SC_POSITIONS:
+            picked_names = {p["player"] for p in chosen[pos]}
+            backups = [p for p in by_pos[pos] if p["player"] not in picked_names]
+            for idx, cur in enumerate(chosen[pos]):
+                for cand in backups:
+                    if cand["price"] < cur["price"]:
+                        pts_loss = max(0.0, cur["projected"] - cand["projected"])
+                        savings = cur["price"] - cand["price"]
+                        ratio = pts_loss / max(1, savings)
+                        if best_swap is None or ratio < best_swap[0]:
+                            best_swap = (ratio, pos, idx, cand)
+        if best_swap is None:
+            break
+        _, pos_s, idx_s, cand_s = best_swap
+        chosen[pos_s][idx_s] = cand_s
+
+    squad = [dict(p) for pos in SC_POSITIONS for p in chosen[pos]]
+
+    # Assign C and VC to the top 2 active (non-bye) projected scorers
+    active = [p for p in squad if cur_rnd not in parse_bye_rounds(p["bye_rounds"])]
+    active.sort(key=lambda r: r["projected"], reverse=True)
+    if len(active) >= 1:
+        active[0]["role"] = "C"
+    if len(active) >= 2:
+        active[1]["role"] = "VC"
+    return squad
+
 
 def summarize_squad(
     squad: Sequence[Dict[str, Any]],
@@ -307,7 +538,6 @@ def summarize_squad(
         elif role == "VC" and vice_captain is None:
             vice_captain = entry
 
-    # Captain doubles score if playing; otherwise Vice-Captain steps in automatically
     captain_bonus = 0.0
     captain_note = "No Captain selected"
     if captain is not None:
@@ -364,27 +594,38 @@ def evaluate_trade(
 
 
 # ---------------------------------------------------------------------------
-# 3. Safe Local JSON Persistence
+# 4. Safe & Clamped Workspace State Persistence
 # ---------------------------------------------------------------------------
 
-def default_workspace_state(*, include_sample_squad: bool = True) -> Dict[str, Any]:
+def sanitize_settings(raw: Dict[str, Any]) -> Dict[str, Any]:
+    """Coerce and clamp settings so corrupt/hand-edited JSON never crashes UI widgets."""
+    def _clamp(v: float, lo: float, hi: float) -> float:
+        return max(lo, min(hi, v))
+
     return {
-        "settings": {
-            "bankroll": 1000.0,
-            "kelly_fraction": 0.10,
-            "max_bet_pct": 2.0,
-            "max_bet_dollar": 0.0,
-            "min_edge_pct": 2.0,
-            "current_round": 1,
-            "salary_cap": DEFAULT_SALARY_CAP,
-        },
+        "bankroll": _clamp(_safe_float(raw.get("bankroll"), 1000.0), 10.0, 1_000_000.0),
+        "kelly_fraction": round(_clamp(_safe_float(raw.get("kelly_fraction"), 0.10), 0.05, 0.50) * 20) / 20,
+        "max_bet_pct": round(_clamp(_safe_float(raw.get("max_bet_pct"), 2.0), 0.5, 10.0) * 2) / 2,
+        "max_bet_dollar": _clamp(_safe_float(raw.get("max_bet_dollar"), 0.0), 0.0, 100_000.0),
+        "min_edge_pct": round(_clamp(_safe_float(raw.get("min_edge_pct"), 2.0), 0.0, 15.0) * 2) / 2,
+        "current_round": max(1, min(27, _safe_int(raw.get("current_round"), 1))),
+        "salary_cap": max(1_000_000, min(20_000_000, _safe_int(raw.get("salary_cap"), DEFAULT_SALARY_CAP))),
+    }
+
+
+def default_workspace_state(*, include_sample_squad: bool = True) -> Dict[str, Any]:
+    parsed = parse_weekly_csv(SAMPLE_WEEKLY_CSV)
+    return {
+        "settings": sanitize_settings({}),
+        "weekly_csv": SAMPLE_WEEKLY_CSV,
+        "matches": parsed["matches"],
         "bets": [],
         "squad": [dict(p) for p in SAMPLE_SC_SQUAD] if include_sample_squad else [],
     }
 
 
 def load_workspace_state(path: Path = DEFAULT_STATE_FILE) -> Dict[str, Any]:
-    """Load persisted NRL betting + SuperCoach state safely, falling back to clean defaults."""
+    """Load persisted state safely, clamping corrupt settings and falling back cleanly."""
     p = Path(path)
     base = default_workspace_state(include_sample_squad=True)
     if not p.exists():
@@ -395,7 +636,11 @@ def load_workspace_state(path: Path = DEFAULT_STATE_FILE) -> Dict[str, Any]:
             return base
         merged = dict(base)
         if isinstance(raw.get("settings"), dict):
-            merged["settings"] = {**base["settings"], **raw["settings"]}
+            merged["settings"] = sanitize_settings({**base["settings"], **raw["settings"]})
+        if isinstance(raw.get("weekly_csv"), str):
+            merged["weekly_csv"] = raw["weekly_csv"]
+        if isinstance(raw.get("matches"), list):
+            merged["matches"] = raw["matches"]
         if isinstance(raw.get("bets"), list):
             merged["bets"] = raw["bets"]
         if isinstance(raw.get("squad"), list):
@@ -406,9 +651,20 @@ def load_workspace_state(path: Path = DEFAULT_STATE_FILE) -> Dict[str, Any]:
 
 
 def save_workspace_state(state: Dict[str, Any], path: Path = DEFAULT_STATE_FILE) -> None:
-    """Atomically write workspace state to JSON so crashes never corrupt saved data."""
+    """Atomically write workspace state using a unique temp file + fsync + os.replace."""
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_name(p.name + ".tmp")
-    tmp.write_text(json.dumps(state, indent=2), encoding="utf-8")
-    os.replace(tmp, p)
+    payload = json.dumps(state, indent=2)
+    fd, tmp_name = tempfile.mkstemp(prefix=p.name + ".", suffix=".tmp", dir=str(p.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(payload)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_name, p)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
