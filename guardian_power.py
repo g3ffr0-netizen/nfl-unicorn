@@ -3,6 +3,7 @@ import csv
 import io
 import os
 from datetime import datetime, timezone
+
 import requests
 import streamlit as st
 
@@ -10,26 +11,94 @@ st.set_page_config(
     page_title="Guardian Power | Decentralized Direct-DC Energy",
     page_icon="⚡",
     layout="wide",
+    initial_sidebar_state="expanded",
 )
 
-# High-contrast dark clean-energy theme styling
+# Clean dark executive styling (paired with .streamlit/config.toml base="dark")
 st.markdown(
     """
     <style>
     .stApp {
-        background-color: #0B131E;
+        background: linear-gradient(180deg, #080E18 0%, #0B131E 100%);
         color: #F0F4F8;
     }
     section[data-testid="stSidebar"] {
-        background-color: #131F2E;
+        background-color: #101A28;
+        border-right: 1px solid #1E2D42;
     }
-    section[data-testid="stSidebar"] * {
-        color: #F0F4F8 !important;
+    div[data-testid="stMetric"] {
+        background-color: #131F2E;
+        border: 1px solid #1E2D42;
+        border-radius: 10px;
+        padding: 0.85rem 1rem;
+    }
+    .gp-card {
+        background: #131F2E;
+        border: 1px solid #1E2D42;
+        border-top: 3px solid #38BDF8;
+        border-radius: 10px;
+        padding: 1.15rem 1.25rem;
+        height: 100%;
+    }
+    .gp-card h4 {
+        color: #F8FAFC;
+        margin-top: 0;
+        margin-bottom: 0.45rem;
+    }
+    .gp-card p {
+        color: #CBD5E1;
+        margin-bottom: 0;
+        line-height: 1.6;
+        font-size: 0.94rem;
+    }
+    .gp-footer {
+        margin-top: 2.5rem;
+        padding-top: 1rem;
+        border-top: 1px solid #1E2D42;
+        color: #94A3B8;
+        font-size: 0.82rem;
+        text-align: center;
     }
     </style>
     """,
     unsafe_allow_html=True,
 )
+
+# ---------------------------------------------------------
+# Navigation & Deep-Linking State
+# ---------------------------------------------------------
+PAGES = [
+    "🏡 Home & Vision",
+    "🛠️ Inventions & Architectures",
+    "⚡ Direct-DC & Microgrid Estimator",
+    "💻 Web & App Development Studio",
+    "♿ NDIS & Independent Living",
+    "🤝 Register Interest / Partner",
+]
+
+PAGE_SLUGS = {
+    "home": "🏡 Home & Vision",
+    "inventions": "🛠️ Inventions & Architectures",
+    "estimator": "⚡ Direct-DC & Microgrid Estimator",
+    "studio": "💻 Web & App Development Studio",
+    "ndis": "♿ NDIS & Independent Living",
+    "contact": "🤝 Register Interest / Partner",
+}
+SLUG_BY_PAGE = {v: k for k, v in PAGE_SLUGS.items()}
+
+if "nav_section" not in st.session_state:
+    qp_page = st.query_params.get("page", "home").lower()
+    st.session_state.nav_section = PAGE_SLUGS.get(qp_page, PAGES[0])
+
+
+def go_to(page_name: str) -> None:
+    st.session_state.nav_section = page_name
+    st.query_params["page"] = SLUG_BY_PAGE[page_name]
+
+
+def _sync_query_param() -> None:
+    st.query_params["page"] = SLUG_BY_PAGE[st.session_state.nav_section]
+
 
 with st.sidebar:
     st.markdown("## ⚡ Guardian Power")
@@ -37,14 +106,9 @@ with st.sidebar:
     st.divider()
     section = st.radio(
         "Navigate",
-        [
-            "🏡 Home & Vision",
-            "🛠️ Inventions & Architectures",
-            "⚡ Direct-DC & Microgrid Estimator",
-            "💻 Web & App Development Studio",
-            "♿ NDIS & Independent Living",
-            "🤝 Register Interest / Partner",
-        ],
+        PAGES,
+        key="nav_section",
+        on_change=_sync_query_param,
     )
     st.divider()
     st.info("Showcasing community-scale microgrids, proprietary Direct-DC hardware, and custom web/app solutions.")
@@ -59,36 +123,80 @@ if section == "🏡 Home & Vision":
     st.markdown(
         """
         **Guardian Power** is an Australian clean-energy and systems engineering initiative focused on eliminating
-        wasteful AC-DC conversion losses, hardening residential solar against extreme weather, and building
-        custom web apps and telemetry tools for local businesses, co-ops, and independent living.
+        wasteful AC-DC conversion losses, keeping lithium storage cool and safe in extreme Australian heat (up to 60°C),
+        hardening residential solar against severe storms, and building custom web apps and telemetry tools for local
+        businesses, co-ops, and independent living.
         """
     )
 
     c1, c2, c3 = st.columns(3)
     with c1:
-        st.markdown("### 🔌 Native Direct-DC")
-        st.write(
-            "Traditional solar setups convert DC to AC and back to DC multiple times, burning 10–20% of "
-            "generated energy as heat. Guardian Power architectures run directly off a unified 1,000V DC busbar."
+        st.markdown(
+            """
+            <div class="gp-card">
+                <h4>🔌 Native 1,000V Direct-DC</h4>
+                <p>
+                    Traditional solar setups convert DC to AC and back to DC multiple times, burning 10–15% of
+                    generated energy as heat. Guardian Power architectures run directly off a unified 1,000V DC busbar
+                    with 17× lower voltage drop.
+                </p>
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
     with c2:
-        st.markdown("### 🛡️ Storm-Safe Engineering")
-        st.write(
-            "Non-conductive composite structures and ground-lowering roof arrays designed to survive severe "
-            "Australian hail and wind events without sacrificing daily sun-tracking yield."
+        st.markdown(
+            """
+            <div class="gp-card">
+                <h4>🛡️ Outback-Ready & Storm-Safe</h4>
+                <p>
+                    Sealed, actively cooled isothermal LFP enclosures hold cells at 30°C in 60°C outback heat,
+                    paired with non-conductive ground-lowering solar carports built to survive severe Australian
+                    hail and wind events.
+                </p>
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
     with c3:
-        st.markdown("### 💻 Custom Web Apps & Protocols")
-        st.write(
-            "Rapid-deployment Python web applications, interactive calculators, and Sonny Protocol telemetry "
-            "built for local businesses, clubs, NDIS providers, and energy projects."
+        st.markdown(
+            """
+            <div class="gp-card">
+                <h4>💻 Custom Web Apps & Protocols</h4>
+                <p>
+                    Rapid-deployment Python web applications, interactive calculators, and Sonny Protocol telemetry
+                    built for local businesses, clubs, NDIS providers, and energy projects.
+                </p>
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
 
+    st.markdown("")
     st.divider()
-    st.info(
-        "👈 Explore **Inventions & Architectures**, test the **Direct-DC Estimator**, check out the **Web & App Development Studio**, "
-        "see **NDIS & Independent Living** solutions, or **Register Interest** in the sidebar."
-    )
+    b1, b2, b3 = st.columns(3)
+    with b1:
+        st.button(
+            "🛠️ Explore Hardware Architectures →",
+            on_click=go_to,
+            args=("🛠️ Inventions & Architectures",),
+            width="stretch",
+            type="primary",
+        )
+    with b2:
+        st.button(
+            "⚡ Try Direct-DC Savings Estimator →",
+            on_click=go_to,
+            args=("⚡ Direct-DC & Microgrid Estimator",),
+            width="stretch",
+        )
+    with b3:
+        st.button(
+            "🤝 Register Interest / Partner →",
+            on_click=go_to,
+            args=("🤝 Register Interest / Partner",),
+            width="stretch",
+        )
 
 # ---------------------------------------------------------
 # 2. INVENTIONS & ARCHITECTURES
@@ -102,9 +210,9 @@ elif section == "🛠️ Inventions & Architectures":
 
     tab1, tab2, tab3 = st.tabs(
         [
-            "1. Storm-Safe Carport 1,000V DC Loop",
-            "2. Sovereign Multi-Vector Utility Skid",
-            "3. Diamond Micro-Trace Core",
+            "1. Storm-Safe Carport",
+            "2. Multi-Vector Utility Skid",
+            "3. Isothermal Direct-DC Battery",
         ]
     )
 
@@ -114,19 +222,19 @@ elif section == "🛠️ Inventions & Architectures":
             st.subheader("Single-Carport Non-Conductive Solar & Thermal Loop")
             st.markdown(
                 """
-                A residential proof-of-concept microgrid node engineered for zero AC-conversion loss,
+                A residential proof-of-concept microgrid node engineered for minimal conversion loss,
                 non-conductive structural safety, and active severe-weather protection:
                 * **5 kW Sun-Tracking Non-Conductive Roof:** Composite structural framing that tracks solar
                   azimuth/elevation during normal operation and drops flat to ground level ahead of severe storms or hail.
                 * **1,000V Direct-DC Busbar:** Eliminates cascaded DC-AC-DC inverter losses by feeding native DC loads directly.
-                * **15 kWh LFP Storage + Heat-Pump Thermal Loop:** Couples electrical storage with thermal energy
-                  buffering for maximum self-sufficiency.
+                * **15 kWh LFP Storage + Active Thermal Loop:** Couples electrical storage with insulated thermal
+                  management for maximum self-sufficiency and longevity.
                 """
             )
         with c2:
-            st.metric("Array Capacity", "5.0 kW", "Sun-Tracking")
-            st.metric("Battery Storage", "15 kWh", "LFP / AS/NZS 5139")
-            st.metric("Bus Architecture", "1,000V DC", "Direct-DC Busbar")
+            st.metric("Array Capacity", "5.0 kW", "Sun-Tracking", delta_color="off")
+            st.metric("Battery Storage", "15 kWh", "LFP / AS/NZS 5139", delta_color="off")
+            st.metric("Bus Architecture", "1,000V DC", "Direct-DC Busbar", delta_color="off")
 
     with tab2:
         c1, c2 = st.columns([1.6, 1])
@@ -134,44 +242,65 @@ elif section == "🛠️ Inventions & Architectures":
             st.subheader("Sovereign Multi-Vector Utility Skid (Off-Grid Container)")
             st.markdown(
                 """
-                A self-contained containerized utility node combining generation, storage, clean water,
+                A self-contained containerized utility node combining 24/7 generation, storage, clean water,
                 and green hydrogen on a unified **1,000V Direct-DC busbar**:
-                * **Generation:** Solar PVT (photovoltaic-thermal) canopies paired with dual-kite airborne
-                  wind energy featuring edge-AI raptor protection.
-                * **Storage:** 50 kWh LFP battery bank managed on the high-voltage DC bus.
+                * **Generation:** Solar PVT (photovoltaic-thermal) canopies paired with 100 kW Twin-Kite airborne
+                  wind energy (2.0–2.4 MWh/day) featuring automated aviation and wildlife avoidance.
+                * **Storage:** Sealed isothermal LFP battery bank managed directly on the high-voltage DC bus.
                 * **Water & Fuel Vectors:** Integrated reverse-osmosis (RO) desalination and AEM hydrogen
                   electrolysis running directly off surplus DC power.
                 """
             )
         with c2:
-            st.metric("Core Storage", "50 kWh LFP", "1,000V DC Bus")
-            st.metric("Generation", "Solar PVT + Kite", "Edge-AI Wildlife Safe")
-            st.metric("Outputs", "Power • Water • H2", "RO + AEM Electrolysis")
+            st.metric("Continuous Output", "100 kW", "2.0–2.4 MWh/day", delta_color="off")
+            st.metric("Generation", "PVT + Twin-Kite", "Wildlife & Aviation Safe", delta_color="off")
+            st.metric("Outputs", "Power • Water • H2", "RO + AEM Electrolysis", delta_color="off")
 
     with tab3:
         c1, c2 = st.columns([1.6, 1])
         with c1:
-            st.subheader("Field-Graded 1,000V DC Superconducting Diamond Micro-Trace Core")
+            st.subheader("Loop-Integrated Isothermal Lithium Battery (v2.2) & 1,000V DC Bus")
             st.markdown(
                 """
-                Next-generation high-voltage solid-state power and compute substrate architecture:
-                * **Field-Graded Dielectric Control:** Engineered to manage high-voltage stress across
-                  micro-scale conductors at 1,000V DC.
-                * **Fault-Tolerant Topology:** Redundant micro-trace routing designed for ultra-low loss
-                  and high thermal dissipation.
+                Standard 48V and 240V AC-coupled batteries throttle above 45°C, shut down at 55°C, and lose
+                10–15% of their energy in inverter overhead. Our verified hardware architecture solves all three:
+                * **1,000V Direct-DC Copper/Aluminum Busbar Ring:** Operating at 1,000V DC cuts distribution
+                  current by 4× versus 240V AC, achieving **0.10% voltage drop (17× lower than AC)** and
+                  **95.2%–96.7% end-to-end system efficiency**.
+                * **Sealed Isothermal LFP Enclosure + Direct-DC Chiller:** A compact liquid chiller powered
+                  directly off the DC bus actively holds lithium cells at a steady **30.0°C even in 60°C
+                  outback ambient heat** (0 minutes of thermal derating vs. 10.7 hours of passive failure).
+                * **15% Priority Load-Shedding Reserve:** When battery charge drops to 15% SoC, non-essential
+                  site loads automatically shed while the reserved 10%–15% band keeps the BMS and chiller
+                  powered all night so the battery never overheats.
+                * **Physics-Verified Performance:** Validated via 1-minute coupled electrical-thermal stress
+                  simulations (17/17 automated conservation and thermal tests passing), cutting 60°C shed load
+                  by **93%** and 3-day cloudy unmet load by **80%** compared to an identical 240V AC system.
                 """
             )
         with c2:
-            st.metric("Operating Bus", "1,000V DC", "Field-Graded")
-            st.metric("Architecture", "Fault-Tolerant", "Diamond Micro-Trace")
-            st.metric("Status", "Patent Concept", "Proprietary IP")
+            st.metric("Peak Cell Temp (60°C Air)", "30.0 °C", "0 min derating", delta_color="off")
+            st.metric("System Efficiency", "95.2–96.7%", "vs 82–92% AC", delta_color="off")
+            st.metric("Bus Voltage Drop", "0.10%", "17× lower than AC", delta_color="off")
+            st.metric("Thermal Survival Reserve", "15% SoC", "Priority load shed", delta_color="off")
+
+    st.divider()
+    st.button(
+        "🤝 Discuss Pilot Hardware or Technical Partnerships →",
+        on_click=go_to,
+        args=("🤝 Register Interest / Partner",),
+        type="primary",
+    )
 
 # ---------------------------------------------------------
 # 3. DIRECT-DC & MICROGRID ESTIMATOR
 # ---------------------------------------------------------
 elif section == "⚡ Direct-DC & Microgrid Estimator":
     st.title("⚡ Direct-DC & Microgrid Efficiency Estimator")
-    st.caption("Compare a conventional AC-coupled solar/battery setup against a Guardian Power Direct-DC bus architecture.")
+    st.caption(
+        "Compare a conventional AC-coupled solar/battery setup (~84% end-to-end) against a "
+        "Guardian Power 1,000V Direct-DC bus architecture (~96% end-to-end)."
+    )
 
     col1, col2 = st.columns(2)
     with col1:
@@ -181,6 +310,11 @@ elif section == "⚡ Direct-DC & Microgrid Estimator":
     with col2:
         tracker_boost = st.checkbox("Include Sun-Tracking Roof Yield Gain (+22%)", value=True)
         tariff_c = st.number_input("Grid Electricity Tariff ($/kWh AUD)", min_value=0.10, max_value=0.80, value=0.34, step=0.02)
+        st.caption(
+            f"Selected battery bank ({battery_kwh:.0f} kWh) with 15% thermal survival reserve provides "
+            f"**{battery_kwh * 0.80:.1f} kWh** usable primary capacity + **{battery_kwh * 0.05:.2f} kWh** "
+            "dedicated overnight BMS & chiller reserve."
+        )
 
     tracking_mult = 1.22 if tracker_boost else 1.00
     raw_daily_kwh = array_kw * sun_hours * tracking_mult
@@ -189,12 +323,22 @@ elif section == "⚡ Direct-DC & Microgrid Estimator":
     dc_usable_kwh = raw_daily_kwh * 0.96
     extra_daily_kwh = dc_usable_kwh - ac_usable_kwh
     annual_extra_aud = extra_daily_kwh * 365 * tariff_c
+    ten_year_extra_aud = annual_extra_aud * 10
 
     st.divider()
-    m1, m2, m3 = st.columns(3)
-    m1.metric("Conventional AC Usable / Day", f"{ac_usable_kwh:.1f} kWh")
-    m2.metric("Guardian Direct-DC Usable / Day", f"{dc_usable_kwh:.1f} kWh", f"+{extra_daily_kwh:.1f} kWh/day")
-    m3.metric("Annual Value of Recovered Energy", f"${annual_extra_aud:,.0f} AUD/yr")
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("AC Usable / Day", f"{ac_usable_kwh:.1f} kWh", "84% eff", delta_color="off")
+    m2.metric("Direct-DC Usable / Day", f"{dc_usable_kwh:.1f} kWh", f"+{extra_daily_kwh:.1f} kWh/day")
+    m3.metric("Annual Value Recovered", f"${annual_extra_aud:,.0f}", "AUD / year", delta_color="off")
+    m4.metric("10-Year Value Recovered", f"${ten_year_extra_aud:,.0f}", "AUD over 10 yrs", delta_color="off")
+
+    st.markdown("")
+    st.button(
+        "🤝 Request a Custom Microgrid Sizing Assessment →",
+        on_click=go_to,
+        args=("🤝 Register Interest / Partner",),
+        type="primary",
+    )
 
 # ---------------------------------------------------------
 # 4. WEB & APP DEVELOPMENT STUDIO (WITH SONNY PROTOCOLS)
@@ -239,7 +383,13 @@ elif section == "💻 Web & App Development Studio":
     st.divider()
     st.info(
         "Need a website, an interactive calculator/dashboard for your business, or custom protocol integration? "
-        "Head to **Register Interest / Partner** in the sidebar and tell us what you want to build."
+        "Tell us what you want to build."
+    )
+    st.button(
+        "🤝 Start a Web or App Inquiry →",
+        on_click=go_to,
+        args=("🤝 Register Interest / Partner",),
+        type="primary",
     )
 
 # ---------------------------------------------------------
@@ -254,28 +404,58 @@ elif section == "♿ NDIS & Independent Living":
 
     c1, c2, c3 = st.columns(3)
     with c1:
-        st.markdown("### 🔋 Critical Load Continuity")
-        st.write(
-            "Zero-interruption Direct-DC battery backup designed to keep powered mobility aids, "
-            "medical equipment, and essential climate control online through grid outages and severe storms."
+        st.markdown(
+            """
+            <div class="gp-card">
+                <h4>🔋 Critical Load Continuity</h4>
+                <p>
+                    Zero-interruption Direct-DC battery backup with priority load shedding designed to keep
+                    powered mobility aids, medical equipment, and essential climate control online through
+                    grid outages and severe storms.
+                </p>
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
     with c2:
-        st.markdown("### 🏠 SDA & SIL Microgrid Ready")
-        st.write(
-            "Scalable solar, LFP storage, and heat-pump thermal loops tailored for Specialist Disability "
-            "Accommodation (SDA) and Supported Independent Living (SIL) homes to reduce 24/7 energy costs."
+        st.markdown(
+            """
+            <div class="gp-card">
+                <h4>🏠 SDA & SIL Microgrid Ready</h4>
+                <p>
+                    Scalable solar, actively cooled LFP storage, and heat-pump thermal loops tailored for
+                    Specialist Disability Accommodation (SDA) and Supported Independent Living (SIL) homes
+                    to reduce 24/7 energy costs.
+                </p>
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
     with c3:
-        st.markdown("### 📲 Accessible Telemetry & Alerts")
-        st.write(
-            "Powered by the Sonny Protocol stack to give participants, families, and support coordinators "
-            "clear, low-friction visibility over backup reserves and home safety systems."
+        st.markdown(
+            """
+            <div class="gp-card">
+                <h4>📲 Accessible Telemetry & Alerts</h4>
+                <p>
+                    Powered by the Sonny Protocol stack to give participants, families, and support
+                    coordinators clear, low-friction visibility over backup reserves and home safety systems.
+                </p>
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
 
+    st.markdown("")
     st.divider()
     st.info(
-        "Working with NDIS participants, SDA builders, or SIL providers in NSW? Reach out via "
-        "**Register Interest / Partner** to discuss pilot requirements and compatibility."
+        "Working with NDIS participants, SDA builders, or SIL providers in NSW? "
+        "Reach out to discuss pilot requirements and compatibility."
+    )
+    st.button(
+        "🤝 Discuss an NDIS / SDA Pilot →",
+        on_click=go_to,
+        args=("🤝 Register Interest / Partner",),
+        type="primary",
     )
 
 # ---------------------------------------------------------
@@ -306,7 +486,7 @@ elif section == "🤝 Register Interest / Partner":
             ],
         )
         notes = st.text_area("Tell us about your project, website/app idea, or setup")
-        submitted = st.form_submit_button("Submit Inquiry")
+        submitted = st.form_submit_button("Submit Inquiry", type="primary")
 
     if submitted:
         if not name.strip() or not email.strip():
@@ -354,3 +534,15 @@ elif section == "🤝 Register Interest / Partner":
                     st.success(f"Thanks {name}! Your details have been saved to Guardian Power.")
                 else:
                     st.error(f"Could not save inquiry ({put_resp.status_code}). Please try again later.")
+
+# ---------------------------------------------------------
+# Subtle Footer
+# ---------------------------------------------------------
+st.markdown(
+    """
+    <div class="gp-footer">
+        ⚡ Guardian Power • Australian Direct-DC Microgrids, Isothermal LFP Storage & Custom Systems • Built to AS/NZS 5139 &amp; 3000
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
