@@ -68,15 +68,24 @@ EARTH_RADIUS_M = 6_371_000.0
 DEFAULT_GREEN_HALF_DEPTH_M = 12.0
 
 MANGROVE_HOLES = [
-    {"hole": 1, "par": 4, "hcp": 5, "si_front": 5, "si_back": 6, "white": 340, "red": 319},
-    {"hole": 2, "par": 4, "hcp": 1, "si_front": 1, "si_back": 2, "white": 386, "red": 370},
-    {"hole": 3, "par": 4, "hcp": 9, "si_front": 9, "si_back": 10, "white": 301, "red": 286},
-    {"hole": 4, "par": 5, "hcp": 4, "si_front": 3, "si_back": 4, "white": 410, "red": 410},
-    {"hole": 5, "par": 3, "hcp": 15, "si_front": 15, "si_back": 16, "white": 121, "red": 121},
-    {"hole": 6, "par": 3, "hcp": 14, "si_front": 13, "si_back": 14, "white": 125, "red": 120},
-    {"hole": 7, "par": 4, "hcp": 3, "si_front": 7, "si_back": 8, "white": 340, "red": 330},
-    {"hole": 8, "par": 3, "hcp": 11, "si_front": 11, "si_back": 12, "white": 157, "red": 157},
-    {"hole": 9, "par": 4, "hcp": 18, "si_front": 17, "si_back": 18, "white": 238, "red": 224},
+    {"hole": 1,  "green": 1, "men_par": 4, "men_dist": 340, "men_si": 5,  "men_tee": "White", "ladies_par": 4, "ladies_dist": 340, "ladies_si": 6,  "ladies_tee": "Red"},
+    {"hole": 2,  "green": 2, "men_par": 4, "men_dist": 386, "men_si": 1,  "men_tee": "White", "ladies_par": 5, "ladies_dist": 370, "ladies_si": 9,  "ladies_tee": "Red"},
+    {"hole": 3,  "green": 3, "men_par": 4, "men_dist": 301, "men_si": 9,  "men_tee": "White", "ladies_par": 4, "ladies_dist": 286, "ladies_si": 14, "ladies_tee": "Red"},
+    {"hole": 4,  "green": 4, "men_par": 5, "men_dist": 427, "men_si": 7,  "men_tee": "White", "ladies_par": 5, "ladies_dist": 427, "ladies_si": 8,  "ladies_tee": "Red"},
+    {"hole": 5,  "green": 5, "men_par": 3, "men_dist": 121, "men_si": 15, "men_tee": "White", "ladies_par": 3, "ladies_dist": 121, "ladies_si": 16, "ladies_tee": "Red"},
+    {"hole": 6,  "green": 6, "men_par": 3, "men_dist": 125, "men_si": 14, "men_tee": "White", "ladies_par": 3, "ladies_dist": 120, "ladies_si": 11, "ladies_tee": "Red"},
+    {"hole": 7,  "green": 7, "men_par": 5, "men_dist": 442, "men_si": 3,  "men_tee": "White", "ladies_par": 5, "ladies_dist": 330, "ladies_si": 3,  "ladies_tee": "Red"},
+    {"hole": 8,  "green": 8, "men_par": 3, "men_dist": 157, "men_si": 11, "men_tee": "White", "ladies_par": 3, "ladies_dist": 157, "ladies_si": 5,  "ladies_tee": "Red"},
+    {"hole": 9,  "green": 9, "men_par": 4, "men_dist": 238, "men_si": 18, "men_tee": "White", "ladies_par": 4, "ladies_dist": 238, "ladies_si": 18, "ladies_tee": "Red"},
+    {"hole": 10, "green": 1, "men_par": 4, "men_dist": 335, "men_si": 8,  "men_tee": "Green", "ladies_par": 4, "ladies_dist": 325, "ladies_si": 7,  "ladies_tee": "Yellow"},
+    {"hole": 11, "green": 2, "men_par": 4, "men_dist": 356, "men_si": 2,  "men_tee": "Green", "ladies_par": 4, "ladies_dist": 340, "ladies_si": 1,  "ladies_tee": "Yellow"},
+    {"hole": 12, "green": 3, "men_par": 4, "men_dist": 271, "men_si": 13, "men_tee": "Green", "ladies_par": 4, "ladies_dist": 259, "ladies_si": 10, "ladies_tee": "Yellow"},
+    {"hole": 13, "green": 4, "men_par": 5, "men_dist": 422, "men_si": 6,  "men_tee": "Green", "ladies_par": 5, "ladies_dist": 372, "ladies_si": 13, "ladies_tee": "Yellow"},
+    {"hole": 14, "green": 5, "men_par": 3, "men_dist": 111, "men_si": 16, "men_tee": "Green", "ladies_par": 3, "ladies_dist": 111, "ladies_si": 17, "ladies_tee": "Yellow"},
+    {"hole": 15, "green": 6, "men_par": 3, "men_dist": 145, "men_si": 12, "men_tee": "Green", "ladies_par": 3, "ladies_dist": 137, "ladies_si": 12, "ladies_tee": "Yellow"},
+    {"hole": 16, "green": 7, "men_par": 5, "men_dist": 412, "men_si": 4,  "men_tee": "Green", "ladies_par": 5, "ladies_dist": 427, "ladies_si": 2,  "ladies_tee": "Yellow"},
+    {"hole": 17, "green": 8, "men_par": 3, "men_dist": 157, "men_si": 10, "men_tee": "Green", "ladies_par": 3, "ladies_dist": 157, "ladies_si": 4,  "ladies_tee": "Yellow"},
+    {"hole": 18, "green": 9, "men_par": 4, "men_dist": 226, "men_si": 17, "men_tee": "Green", "ladies_par": 4, "ladies_dist": 226, "ladies_si": 15, "ladies_tee": "Yellow"},
 ]
 
 DEFAULT_BAG = [
@@ -143,32 +152,39 @@ def fetch_elevation_m(lat: float, lon: float, timeout: float = 4.0) -> float | N
     return None
 
 
-def export_shared_course_json(mapped: dict[int, dict[str, Any]], tee_name: str) -> str:
+def export_shared_course_json(mapped: dict[int, dict[str, Any]], tee_group: str) -> str:
     """Export 18-hole JSON compatible with Rusty's Social Golf & Caddy (`courses/mangrove_mountain.json`)."""
+    is_ladies = "ladies" in tee_group.lower() or "red" in tee_group.lower()
     holes_out = []
-    for loop_idx, si_key in ((0, "si_front"), (9, "si_back")):
-        for h in MANGROVE_HOLES:
-            num = h["hole"] + loop_idx
-            dist = h["white"] if tee_name == "White" else h["red"]
-            entry: dict[str, Any] = {
-                "number": num,
-                "par": h["par"],
-                "stroke_index": h[si_key],
-                "distance_m": dist,
-            }
-            gps = mapped.get(h["hole"], {})
-            for fld in GPS_FIELDS:
-                if gps.get(fld) is not None:
-                    entry[fld] = gps[fld]
-            holes_out.append(entry)
+    for h in MANGROVE_HOLES:
+        entry: dict[str, Any] = {
+            "number": h["hole"],
+            "par": h["ladies_par"] if is_ladies else h["men_par"],
+            "stroke_index": h["ladies_si"] if is_ladies else h["men_si"],
+            "distance_m": h["ladies_dist"] if is_ladies else h["men_dist"],
+        }
+        gps = mapped.get(h["green"], {})
+        for fld in GPS_FIELDS:
+            if gps.get(fld) is not None:
+                entry[fld] = gps[fld]
+        holes_out.append(entry)
+
+    if is_ladies:
+        course_name = "Mangrove Mountain Memorial Club — Ladies (Par 71)"
+        tee_label = "Red / Yellow (Scratch 72 · Slope 117)"
+        notes = "Ladies: Front 9 Red (2,389m) / Back 9 Yellow (2,354m), Par 71 (4,743m), Scratch 72 / Slope 117. Flag positions: Front=RED, Middle=WHITE, Back=YELLOW."
+    else:
+        course_name = "Mangrove Mountain Memorial Club (Par 70)"
+        tee_label = "White / Green (Scratch 66 · Slope 111)"
+        notes = "Men: Front 9 White (2,537m) / Back 9 Green (2,435m), Par 70 (4,972m), Scratch 66 / Slope 111. Flag positions: Front=RED, Middle=WHITE, Back=YELLOW."
 
     payload = {
-        "name": "Mangrove Mountain Memorial Club (9-Hole Par 68)",
-        "tee": tee_name,
+        "name": course_name,
+        "tee": tee_label,
         "pro_shop": {
             "name": "Mangrove Mountain Memorial Club Pro Shop",
             "phone": "02 4373 1126",
-            "notes": "Hilly Central Coast 9-hole layout (played twice for 18)",
+            "notes": notes,
         },
         "location": {
             "name": "Mangrove Mountain, NSW",
@@ -388,7 +404,7 @@ def record_hole_pin(hole_num: int, pin_type: str, lat: float, lon: float, alt: f
         entry["bearing_deg"] = round(
             bearing_deg(entry["tee_lat"], entry["tee_lon"], entry["green_lat"], entry["green_lon"]), 1
         )
-    return f"Saved H{hole_num} {pin_type.upper()}: {lat:.5f}, {lon:.5f}" + (f" ({elev:.0f}m elev)" if elev else "")
+    return f"Saved Green #{hole_num} {pin_type.upper()}: {lat:.5f}, {lon:.5f}" + (f" ({elev:.0f}m elev)" if elev else "")
 
 
 # ---------------------------------------------------------------------------
@@ -396,22 +412,29 @@ def record_hole_pin(hole_num: int, pin_type: str, lat: float, lon: float, alt: f
 # ---------------------------------------------------------------------------
 st.title("⛳ Mangrove Mountain Caddy")
 
-c_tee, c_hole = st.columns([1, 2])
+c_tee, c_hole = st.columns([1.2, 2])
 with c_tee:
-    tee = st.radio("Tees", ["White", "Red"], horizontal=True)
+    tee = st.radio("Tees", ["Men (White/Green)", "Ladies (Red/Yellow)"], horizontal=True)
+    is_ladies = tee.startswith("Ladies")
 with c_hole:
     hole_num = st.selectbox(
-        "Hole",
+        "Hole (1–18)",
         options=[h["hole"] for h in MANGROVE_HOLES],
         format_func=lambda n: (
-            f"Hole {n} · Par {MANGROVE_HOLES[n-1]['par']} · "
-            f"{MANGROVE_HOLES[n-1]['white' if tee == 'White' else 'red']}m (HCP {MANGROVE_HOLES[n-1]['hcp']})"
+            f"Hole {n} · Par {MANGROVE_HOLES[n-1]['ladies_par' if is_ladies else 'men_par']} · "
+            f"{MANGROVE_HOLES[n-1]['ladies_dist' if is_ladies else 'men_dist']}m · "
+            f"{MANGROVE_HOLES[n-1]['ladies_tee' if is_ladies else 'men_tee']} "
+            f"(SI {MANGROVE_HOLES[n-1]['ladies_si' if is_ladies else 'men_si']})"
         ),
     )
 
 hole = MANGROVE_HOLES[hole_num - 1]
-stock_m = hole["white"] if tee == "White" else hole["red"]
-hgps = ss.mapped_holes.get(hole_num, {})
+base_green = hole["green"]
+hole_par = hole["ladies_par"] if is_ladies else hole["men_par"]
+stock_m = hole["ladies_dist"] if is_ladies else hole["men_dist"]
+hole_si = hole["ladies_si"] if is_ladies else hole["men_si"]
+tee_color = hole["ladies_tee"] if is_ladies else hole["men_tee"]
+hgps = ss.mapped_holes.get(base_green, {})
 
 st.markdown(
     """
@@ -424,15 +447,16 @@ st.markdown(
 )
 
 m1, m2, m3 = st.columns(3)
-m1.metric("Hole", f"#{hole['hole']}")
-m2.metric("Par / HCP", f"Par {hole['par']} · HCP {hole['hcp']}")
-m3.metric(f"{tee} Tee", f"{stock_m} m")
+m1.metric("Hole", f"#{hole['hole']} · Grn {base_green}")
+m2.metric("Par / SI", f"Par {hole_par} · SI {hole_si}")
+m3.metric(f"{tee_color} Tee", f"{stock_m} m")
 
 st.divider()
 
 st.subheader("🔭 Rangefinder")
+st.caption("🚩 Mangrove Flags: **Front = RED · Middle = WHITE · Back = YELLOW**")
 gps_res = _GPS_COMP(
-    data={"show_mapper": False, "hole_label": f"H{hole_num}"},
+    data={"show_mapper": False, "hole_label": f"H{hole_num} (Grn {base_green})"},
     key=f"rm_gps_{hole_num}",
     on_fix_change=lambda: None,
     on_pin_change=lambda: None,
@@ -479,7 +503,10 @@ if live_fix and hgps.get("green_lat") is not None:
         ss.slope_m = max(-40, min(40, elev_d))
         st.rerun()
 elif hgps.get("green_lat") is None:
-    st.caption(f"Hole {hole_num} green isn't GPS-mapped yet — open **🗺️ Map Mangrove Mountain Greens** below to tap it in.")
+    st.caption(
+        f"Green #{base_green} (Holes {base_green} & {base_green + 9}) isn't GPS-mapped yet — "
+        "open **🗺️ Map Mangrove Mountain Greens** below to tap it in."
+    )
 
 r1, r2, r3 = st.columns(3)
 with r1:
@@ -543,22 +570,22 @@ st.markdown(
 # ---------------------------------------------------------------------------
 # Collapsible Course Mapper (Walk-and-Tap + Satellite + Shared JSON Sync)
 # ---------------------------------------------------------------------------
-mapped_count = sum(1 for h in MANGROVE_HOLES if ss.mapped_holes.get(h["hole"], {}).get("green_lat") is not None)
-with st.expander(f"🗺️ Map Mangrove Mountain Greens ({mapped_count}/9 mapped)", expanded=False):
+mapped_count = sum(1 for g in range(1, 10) if ss.mapped_holes.get(g, {}).get("green_lat") is not None)
+with st.expander(f"🗺️ Map Mangrove Mountain Greens ({mapped_count}/9 greens mapped)", expanded=False):
     t_walk, t_sat, t_json = st.tabs(["🚶 Walk-and-Tap", "🛰️ Satellite Click", "📂 Share JSON"])
 
     with t_walk:
-        st.caption(f"Standing on Hole {hole_num}? Tap the matching button to save GPS + elevation.")
+        st.caption(f"Standing on Green #{base_green} (Holes {base_green} & {base_green + 9})? Tap the matching button to save GPS + elevation.")
         walk_res = _GPS_COMP(
-            data={"show_mapper": True, "hole_label": f"H{hole_num}"},
-            key=f"rm_walk_{hole_num}",
+            data={"show_mapper": True, "hole_label": f"Grn {base_green}"},
+            key=f"rm_walk_{base_green}",
             on_fix_change=lambda: None,
             on_pin_change=lambda: None,
         )
         pin_raw = getattr(walk_res, "pin", None)
         if isinstance(pin_raw, dict) and pin_raw.get("ts") and pin_raw["ts"] != ss.get("_rm_pin_ts"):
             ss._rm_pin_ts = pin_raw["ts"]
-            msg = record_hole_pin(hole_num, pin_raw["pin_type"], pin_raw["lat"], pin_raw["lon"], pin_raw.get("altitude_m"))
+            msg = record_hole_pin(base_green, pin_raw["pin_type"], pin_raw["lat"], pin_raw["lon"], pin_raw.get("altitude_m"))
             st.success(msg)
             st.rerun()
 
@@ -574,18 +601,18 @@ with st.expander(f"🗺️ Map Mangrove Mountain Greens ({mapped_count}/9 mapped
         markers = []
         for kind, lbl, col in (("tee", "Tee", "#3B82F6"), ("front", "Front", "#F59E0B"), ("green", "Mid", "#10B981"), ("back", "Back", "#EF4444")):
             if hgps.get(f"{kind}_lat") is not None:
-                markers.append({"label": f"H{hole_num} {lbl}", "color": col, "lat": hgps[f"{kind}_lat"], "lon": hgps[f"{kind}_lon"]})
+                markers.append({"label": f"G{base_green} {lbl}", "color": col, "lat": hgps[f"{kind}_lat"], "lon": hgps[f"{kind}_lon"]})
         c_lat = float(hgps.get("green_lat") or hgps.get("tee_lat") or COURSE_LAT)
         c_lon = float(hgps.get("green_lon") or hgps.get("tee_lon") or COURSE_LON)
         sat_res = _SAT_COMP(
             data={"lat": c_lat, "lon": c_lon, "active_pin": sat_pin, "markers": markers},
-            key=f"rm_sat_{hole_num}",
+            key=f"rm_sat_{base_green}",
             on_clicked_change=lambda: None,
         )
         clk = getattr(sat_res, "clicked", None)
         if isinstance(clk, dict) and clk.get("ts") and clk["ts"] != ss.get("_rm_sat_ts"):
             ss._rm_sat_ts = clk["ts"]
-            msg = record_hole_pin(hole_num, clk["pin_type"], clk["lat"], clk["lon"])
+            msg = record_hole_pin(base_green, clk["pin_type"], clk["lat"], clk["lon"])
             st.success(msg)
             st.rerun()
 
