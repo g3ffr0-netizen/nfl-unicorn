@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import json
 import math
 import urllib.request
@@ -378,8 +379,32 @@ _SAT_COMP = st.components.v2.component("rusty_master_sat_mapper", html=_SAT_HTML
 # ---------------------------------------------------------------------------
 # App State & Pin Recording
 # ---------------------------------------------------------------------------
+DEFAULT_MAPPED_GREENS: dict[int, dict[str, Any]] = {
+    1: {
+        "tee_lat": -33.2914, "tee_lon": 151.2379, "tee_elev_m": 349.0,
+        "front_lat": -33.2936, "front_lon": 151.24006,
+        "green_lat": -33.29368, "green_lon": 151.24014, "green_elev_m": 320.0,
+        "back_lat": -33.29376, "back_lon": 151.24022,
+        "bearing_deg": 140.6,
+    },
+    2: {
+        "tee_lat": -33.2947, "tee_lon": 151.2406, "tee_elev_m": 328.0,
+        "front_lat": -33.29135, "front_lon": 151.24095,
+        "green_lat": -33.29125, "green_lon": 151.24096, "green_elev_m": 317.0,
+        "back_lat": -33.29115, "back_lon": 151.24097,
+        "bearing_deg": 5.0,
+    },
+    9: {
+        "tee_lat": -33.28908, "tee_lon": 151.23845, "tee_elev_m": 336.0,
+        "front_lat": -33.29112, "front_lon": 151.2385,
+        "green_lat": -33.29122, "green_lon": 151.2385, "green_elev_m": 336.0,
+        "back_lat": -33.29132, "back_lon": 151.2385,
+        "bearing_deg": 178.9,
+    },
+}
+
 ss = st.session_state
-ss.setdefault("mapped_holes", {})
+ss.setdefault("mapped_holes", copy.deepcopy(DEFAULT_MAPPED_GREENS))
 
 
 def record_hole_pin(hole_num: int, pin_type: str, lat: float, lon: float, alt: float | None = None) -> str:
